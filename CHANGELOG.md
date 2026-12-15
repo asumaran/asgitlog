@@ -1,3 +1,7 @@
+## v0.13.0 (2026-12-15)
+
+* feat(ui): mark the commits that are on no remote (036a7e0)
+
 ## v0.12.0 (2026-11-06)
 
 * feat(ui): show the author email in the list (f61f5d2)
