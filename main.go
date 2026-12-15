@@ -106,6 +106,9 @@ func runDump(w io.Writer, m *model, query, show string, limit, width int) int {
 
 	for b := range streamLog(context.Background(), m.opts, m.logGen) {
 		m.addCommits(b.commits)
+		if b.unpushed != nil {
+			m.unpushed = b.unpushed
+		}
 		if b.err != nil {
 			fmt.Fprintln(os.Stderr, "git log:", b.err)
 			return 1

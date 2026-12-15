@@ -141,6 +141,9 @@ In the full-screen diff:
 - A merge is shown as the diff against its first parent, that is, what the
   merge brought into the branch.
 - The working tree row previews `git diff HEAD` and lists untracked files.
+- A commit that is on no remote yet has a `↑` in front of its hash. It goes
+  by the remote-tracking refs, so it is as fresh as the last fetch, and a
+  repository without any marks nothing.
 - `ctrl+o` builds the URL from the `origin` remote (or the upstream's remote)
   and knows the GitHub, GitLab and Bitbucket commit paths. The foot
   confirms a copy or an open for a moment; when there is nothing to copy or

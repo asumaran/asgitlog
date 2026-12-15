@@ -44,6 +44,7 @@ var (
 	stKey       = lipgloss.NewStyle().Foreground(lipgloss.Color("6"))
 	stAdded     = lipgloss.NewStyle().Foreground(lipgloss.Color("2"))
 	stDeleted   = lipgloss.NewStyle().Foreground(lipgloss.Color("1"))
+	stUnpushed  = lipgloss.NewStyle().Foreground(lipgloss.Color("6")).Bold(true)
 	stMerge     = lipgloss.NewStyle().Faint(true)
 	stWorkTree  = lipgloss.NewStyle().Foreground(lipgloss.Color("11")).Italic(true)
 	stRefHead   = lipgloss.NewStyle().Foreground(lipgloss.Color("6")).Bold(true)
@@ -207,6 +208,7 @@ type model struct {
 	emailW   int // widest author email loaded so far, capped
 	loading  bool
 	logErr   string
+	unpushed map[string]struct{} // hashes of the commits no remote has; nil until git answers
 	logGen   int
 	logCh    <-chan logBatch
 	stopLog  context.CancelFunc
@@ -308,7 +310,7 @@ func (m *model) startLog() tea.Cmd {
 	m.logCh, m.stopLog = streamLog(ctx, m.opts, m.logGen), cancel
 	m.commits, m.hits, m.hashW, m.authorW, m.emailW = nil, nil, 0, 0, 0
 	m.cursor, m.top = 0, 0
-	m.loading, m.logErr = true, ""
+	m.loading, m.logErr, m.unpushed = true, "", nil
 	return waitLog(m.logCh)
 }
 
@@ -508,7 +510,7 @@ func (m *model) resize() {
 }
 
 func (m *model) rowLayout() rowLayout {
-	return rowLayout{width: m.listW(), hashW: m.hashW, authorW: m.authorW, emailW: m.emailW, compact: m.columns(), now: time.Now().Unix()}
+	return rowLayout{width: m.listW(), hashW: m.hashW, authorW: m.authorW, emailW: m.emailW, compact: m.columns(), now: time.Now().Unix(), unpushed: m.unpushed}
 }
 
 // ---- preview ----
@@ -883,6 +885,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		first := len(m.commits) == 0
 		m.addCommits(msg.commits)
+		if msg.unpushed != nil {
+			m.unpushed = msg.unpushed
+		}
 		if msg.err != nil {
 			m.logErr = msg.err.Error()
 		}

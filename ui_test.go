@@ -1044,3 +1044,25 @@ func TestPasteFilters(t *testing.T) {
 		t.Errorf("a paste under the panel should be dropped, the query is %q", m.ti.Value())
 	}
 }
+
+func TestUnpushedMarkInTheList(t *testing.T) {
+	m := testModel(t, 5)
+	if strings.Contains(screen(m), unpushedMark) {
+		t.Fatal("a mark before git answered")
+	}
+	m.Update(logBatch{unpushed: map[string]struct{}{hashOf(0): {}, hashOf(1): {}}, done: true})
+	var marked []string
+	for _, l := range lines(m) {
+		if strings.Contains(l, unpushedMark) {
+			marked = append(marked, l)
+		}
+	}
+	if len(marked) != 2 || !strings.HasPrefix(marked[0], "│▌"+unpushedMark+"0000000") || !strings.HasPrefix(marked[1], "│ "+unpushedMark+"0000001") {
+		t.Fatalf("marked rows = %q", marked)
+	}
+	// A new scope starts over: the marks go until git answers again.
+	m.startLog()
+	if m.unpushed != nil {
+		t.Error("the marks outlived the log they were for")
+	}
+}

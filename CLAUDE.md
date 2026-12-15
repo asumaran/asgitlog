@@ -225,6 +225,23 @@ Keybinding (user config): `plugin_action` `asumaran.asgitlog.open` →
   `git diff HEAD` plus the untracked files. The status check runs while
   `git log` starts, so it does not delay the first batch much. It is rendered
   once per session like any commit.
+- **Unpushed commits**: a commit that no remote-tracking ref reaches has a
+  `↑` (`unpushedMark`, `stUnpushed`) in the second cell of the row's gutter,
+  which is otherwise blank, so no column moves and the mark stays next to the
+  cursor's `▌` on the selected row. `loadUnpushed` asks
+  `git rev-list <scope> --not --remotes` (`logOpts.unpushedArgs`: `--all` and
+  the revisions of the scope, `HEAD` without either; paths and `-S` only
+  narrow the log, and rows are looked up by hash) while `git log` runs. The
+  set rides on the first `logBatch` sent after git answers (`unpushed`, nil
+  on the others; the `done` batch waits for it) and the model drops it when
+  the scope changes. "On no remote" and not "ahead of the upstream" so a
+  branch without an upstream and the commits of other branches under `--all`
+  are marked too. Without any remote-tracking ref nothing is marked: a
+  repository with no remote has not left anything unpushed. It is as fresh as
+  the last fetch, like the foot's `ahead`. Dimming the rows was considered
+  and dropped: faint already means a merge, and it would mute the commits
+  being worked on. The generated repository of `pty-check.py` has no
+  remote-tracking ref, so the mark is covered by the Go tests.
 - **Layout is computed at render time** from structs, so a resize or a layout
   change never re-runs git and the cursor trivially stays on the same commit.
   Only the visible window of rows is rendered. The screen is ONE FRAME of
@@ -247,7 +264,7 @@ Keybinding (user config): `plugin_action` `asumaran.asgitlog.open` →
   list (the divider in rows, the left part of the bottom edge in columns)
   carries the matches/total counter (`counter`). The main section's bottom edge carries
   the details' `line/total`. Details have a cell of padding, list rows use
-  their own 2-cell gutter.
+  their own 2-cell gutter (the cursor, then the unpushed mark).
   - The list reads TOP-DOWN in both layouts: row 0, the newest commit, is the
     first line, right under the filter input. (A bottom-up list like fzf's
     default was tried while the input sat below the list; with the input on

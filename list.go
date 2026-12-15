@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	gutterW    = 2 // "▌ " on the selected row
+	gutterW    = 2 // the cursor ("▌" on the selected row), then "↑" on a commit no remote has
 	maxAuthorW = 15
 	maxEmailW  = 30
 	dateW      = 10
@@ -143,13 +143,22 @@ type rowLayout struct {
 	emailW  int   // widest author email loaded, capped at maxEmailW
 	compact bool  // columns layout
 	now     int64 // reference for relative dates
+	// unpushed is the hashes of the commits that are on no remote.
+	unpushed map[string]struct{}
 }
+
+// unpushedMark stands in the gutter of a commit that is on no remote.
+const unpushedMark = "↑"
 
 // rowSegs builds one list row, exactly l.width cells wide.
 func rowSegs(c *commit, l rowLayout, selected bool) []seg {
-	gutter := seg{text: "  ", off: -1}
+	cursor := seg{text: " ", off: -1}
 	if selected {
-		gutter = seg{text: "▌ ", st: stCursor, off: -1}
+		cursor = seg{text: "▌", st: stCursor, off: -1}
+	}
+	mark := seg{text: " ", off: -1}
+	if _, ok := l.unpushed[c.hash]; ok {
+		mark = seg{text: unpushedMark, st: stUnpushed, off: -1}
 	}
 	space := seg{text: " ", off: -1}
 	subjSt := lipgloss.NewStyle()
@@ -161,7 +170,7 @@ func rowSegs(c *commit, l rowLayout, selected bool) []seg {
 	}
 	subject := []seg{{text: c.subject(), st: subjSt, off: c.oSubject}}
 
-	row := []seg{gutter}
+	row := []seg{cursor, mark}
 	row = append(row, fitSegs([]seg{{text: c.short(), st: stHash, off: 0}}, l.hashW, false)...)
 	row = append(row, space)
 	rest := l.width - gutterW - l.hashW - 1

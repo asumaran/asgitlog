@@ -280,6 +280,44 @@ type logBatch struct {
 	commits []commit
 	done    bool
 	err     error
+	// unpushed is set on one batch of a stream, once git has answered: the
+	// commits no remote has. Nil on the others.
+	unpushed map[string]struct{}
+}
+
+// unpushedArgs lists the commits of the scope that no remote-tracking ref
+// reaches. Paths and the content search are left out: they only narrow the
+// log, and the rows are looked up by hash.
+func (o logOpts) unpushedArgs() []string {
+	args := []string{"rev-list"}
+	if o.all {
+		args = append(args, "--all")
+	}
+	if len(o.revs) > 0 {
+		args = append(args, o.revs...)
+	} else if !o.all {
+		args = append(args, "HEAD")
+	}
+	return append(args, "--not", "--remotes", "--")
+}
+
+// loadUnpushed is the hashes of the commits in scope that are on no remote,
+// as of the last fetch. It is empty, never nil, when there is nothing to
+// mark: every commit is pushed, or the repository has no remote-tracking ref
+// at all (a repository without a remote has not "not pushed" anything).
+func loadUnpushed(ctx context.Context, opts logOpts) map[string]struct{} {
+	set := map[string]struct{}{}
+	if out, err := runGit(ctx, "for-each-ref", "--count=1", "--format=%(refname)", "refs/remotes"); err != nil || out == "" {
+		return set
+	}
+	out, err := runGit(ctx, opts.unpushedArgs()...)
+	if err != nil {
+		return set
+	}
+	for _, h := range strings.Fields(out) {
+		set[h] = struct{}{}
+	}
+	return set
 }
 
 const (
@@ -304,8 +342,29 @@ func streamLog(ctx context.Context, opts logOpts, gen int) <-chan logBatch {
 	ch := make(chan logBatch, 4)
 	go func() {
 		defer close(ch)
+		// Which commits are on no remote is asked while git log runs and
+		// rides on the first batch sent after the answer; the last batch
+		// waits for it.
+		upCh := make(chan map[string]struct{}, 1)
+		go func() { upCh <- loadUnpushed(ctx, opts) }()
 		send := func(b logBatch) bool {
 			b.gen = gen
+			if upCh != nil {
+				if b.done {
+					select {
+					case b.unpushed = <-upCh:
+					case <-ctx.Done():
+						return false
+					}
+					upCh = nil
+				} else {
+					select {
+					case b.unpushed = <-upCh:
+						upCh = nil
+					default:
+					}
+				}
+			}
 			select {
 			case ch <- b:
 				return true

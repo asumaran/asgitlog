@@ -910,3 +910,90 @@ func TestRepoInfoLineFitsTheWidth(t *testing.T) {
 		t.Errorf("line(0) is the whole summary: %q", got)
 	}
 }
+
+// unpushedOf runs the log of a scope and returns the set its stream carried.
+func unpushedOf(t *testing.T, opts logOpts) map[string]struct{} {
+	t.Helper()
+	var set map[string]struct{}
+	n := 0
+	for b := range streamLog(context.Background(), opts, 1) {
+		if b.unpushed != nil {
+			set = b.unpushed
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("%d batches carried the unpushed set, want 1", n)
+	}
+	return set
+}
+
+func TestUnpushedArgs(t *testing.T) {
+	for _, tc := range []struct {
+		opts logOpts
+		want string
+	}{
+		{logOpts{}, "rev-list HEAD --not --remotes --"},
+		{logOpts{all: true}, "rev-list --all --not --remotes --"},
+		{logOpts{revs: []string{"main..dev"}, paths: []string{"src"}, pickaxe: "x"}, "rev-list main..dev --not --remotes --"},
+		{logOpts{all: true, revs: []string{"v1"}}, "rev-list --all v1 --not --remotes --"},
+	} {
+		if got := strings.Join(tc.opts.unpushedArgs(), " "); got != tc.want {
+			t.Errorf("unpushedArgs(%+v) = %q, want %q", tc.opts, got, tc.want)
+		}
+	}
+}
+
+func TestUnpushedCommits(t *testing.T) {
+	gitRepo(t)
+	// Without a remote-tracking ref nothing counts as not pushed.
+	if set := unpushedOf(t, logOpts{}); len(set) != 0 {
+		t.Fatalf("no remote: %d commits marked, want 0", len(set))
+	}
+	cs := collectLog(t, logOpts{})
+	pushed := bySubject(t, cs, "second commit")
+	if out, err := exec.Command("git", "update-ref", "refs/remotes/origin/main", pushed.hash).CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	set := unpushedOf(t, logOpts{})
+	for _, c := range cs {
+		_, got := set[c.hash]
+		want := c.subject() != "first commit" && c.subject() != "second commit"
+		if got != want {
+			t.Errorf("%q: unpushed = %v, want %v", c.subject(), got, want)
+		}
+	}
+	if len(set) != 3 {
+		t.Errorf("%d commits marked, want 3", len(set))
+	}
+	// A scope of its own: only what it lists is looked at.
+	if set := unpushedOf(t, logOpts{revs: []string{"side"}}); len(set) != 1 {
+		t.Errorf("side: %d commits marked, want 1", len(set))
+	}
+	// Everything pushed.
+	if out, err := exec.Command("git", "update-ref", "refs/remotes/origin/main", "HEAD").CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if set := unpushedOf(t, logOpts{}); len(set) != 0 {
+		t.Errorf("all pushed: %d commits marked, want 0", len(set))
+	}
+}
+
+func TestRowMarksUnpushedCommit(t *testing.T) {
+	c := sampleCommit(t)
+	for _, l := range []rowLayout{wide(120), compact(60)} {
+		plain := plainSegs(rowSegs(&c, l, false))
+		l.unpushed = map[string]struct{}{c.hash: {}}
+		row := plainSegs(rowSegs(&c, l, false))
+		if !strings.HasPrefix(row, " "+unpushedMark+c.short()) {
+			t.Errorf("unpushed row = %q", row)
+		}
+		// The mark takes the gutter's free cell: nothing else moves.
+		if ansi.StringWidth(row) != l.width || strings.Replace(row, unpushedMark, " ", 1) != plain {
+			t.Errorf("the mark moved the row:\n%q\n%q", row, plain)
+		}
+		if sel := plainSegs(rowSegs(&c, l, true)); !strings.HasPrefix(sel, "▌"+unpushedMark+c.short()) {
+			t.Errorf("selected unpushed row = %q", sel)
+		}
+	}
+}
