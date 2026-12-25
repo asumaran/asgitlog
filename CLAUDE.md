@@ -10,8 +10,8 @@ refs, author, date, stat, message and changed files, then the diff rendered by
 [hunk](https://hunk.dev), the default, or
 [delta](https://github.com/dandavison/delta)). Enter opens the diff full
 screen. It started as the replacement of a zsh + fzf function and runs two
-ways from the same binary: as a herdr plugin popup (on the repository of the
-pane that was focused) and from a plain shell (on the current directory,
+ways from the same binary: as a full-size herdr plugin pane (on the
+repository of the pane that was focused) and from a plain shell (on the current directory,
 optionally scoped: `asgitlog [<revision range>...] [-- <path>...]`).
 
 Distributed as a herdr plugin (`herdr plugin install asumaran/asgitlog`; the
@@ -198,7 +198,8 @@ herdr plugin link "$PWD"   # link does NOT run [[build]]; go build yourself
 ```
 
 Keybinding (user config): `plugin_action` `asumaran.asgitlog.open` →
-`scripts/open-pane.sh` → `herdr plugin pane open` (popup, 85% x 90%).
+`scripts/open-pane.sh` → `herdr plugin pane open` (an `overlay`: a
+temporary full-size pane that restores the previous focus and zoom on close).
 
 ## Behaviour / decisions
 

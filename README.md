@@ -4,8 +4,8 @@ Browse the git history of a repository from the terminal: a filterable commit
 list with a preview of the selected commit. The diff in the preview is
 rendered by [hunk](https://hunk.dev) or
 [delta](https://github.com/dandavison/delta). It runs as a
-[herdr](https://github.com/asumaran/herdr) plugin popup, on the repository of
-the pane you were in, and as a plain command in any shell.
+[herdr](https://github.com/asumaran/herdr) plugin in a full-size pane, on the
+repository of the pane you were in, and as a plain command in any shell.
 
 ![asgitlog demo: popup over herdr with the commit list, the diff of the selected commit, a filter and the full diff view](docs/demo.gif)
 
@@ -106,9 +106,9 @@ In the full-screen diff:
 
 ## Behavior notes
 
-- As a herdr popup it browses the repository of the pane that was focused
-  when it opened; from a shell, the one of the current directory. Outside a
-  repository it says so and exits; the popup keeps the message up until
+- In herdr it opens over the whole tab and browses the repository of the pane
+  that was focused; closing it brings the previous layout back. From a shell, the one of the current directory. Outside a
+  repository it says so and exits; the pane keeps the message up until
   `enter`, since it closes with the process.
 - A `git log` that fails (an empty repository) is reported in the list, in
   red.
@@ -177,9 +177,7 @@ turns one off). `ASGITLOG_CLIPBOARD` and `ASGITLOG_OPENER` replace the
 clipboard command (`pbcopy` on macOS; `wl-copy`, `xclip` or `xsel` on Linux)
 and the browser opener (`xdg-open` on Linux; a command line, the URL is
 appended); the tests point them at stubs.
-`ASGITLOG_NO_CACHE=1` turns the disk cache off. `ASGITLOG_POPUP_WIDTH` /
-`ASGITLOG_POPUP_HEIGHT` (e.g. `95%`) override the popup size from the manifest
-(85% x 90%).
+`ASGITLOG_NO_CACHE=1` turns the disk cache off.
 
 ## Demo recording
 

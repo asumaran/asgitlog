@@ -17,7 +17,5 @@ command = ["scripts/open-pane.sh"]
 [[panes]]
 id = "log"
 title = "asgitlog"
-placement = "popup"
-width = "85%"
-height = "90%"
+placement = "overlay"
 command = ["./asgitlog"]
