@@ -1,3 +1,7 @@
+## v0.14.0 (2026-12-24)
+
+* feat(pane): open in a full-size overlay pane (b32042e)
+
 ## v0.13.0 (2026-12-15)
 
 * feat(ui): mark the commits that are on no remote (036a7e0)
